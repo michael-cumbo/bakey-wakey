@@ -1,6 +1,7 @@
 {
   pkgs,
   rnvim,
+  lib,
   ...
 }:
 {
@@ -36,6 +37,45 @@
       in
       {
         keymaps = [
+          {
+            key = "<leader>sc";
+            mode = [
+              "n"
+              "v"
+            ];
+            lua = true;
+            action = ''
+              function()
+                require("conform").format({ async = true, lsp_format = "fallback" })
+              end
+            '';
+            desc = "Format buffer or selection";
+          }
+          {
+            key = "<leader>sf";
+            mode = "n";
+            lua = true;
+            action = ''
+              function()
+                require("conform").format({ async = true, timeout_ms = 10000 })
+              end
+            '';
+            desc = "SQL: format buffer";
+          }
+          {
+            key = "<leader>se";
+            mode = "n";
+            lua = true;
+            action = ''
+              function()
+                vim.diagnostic.setloclist({
+                  namespace = require("lint").get_namespace("sqlfluff"),
+                  title = "SQLFluff",
+                })
+              end
+            '';
+            desc = "SQL: list lint errors";
+          }
           {
             key = "gT";
             mode = [ "n" ];
@@ -145,10 +185,44 @@
           enableTreesitter = true;
           yaml.enable = true;
         };
-
+        # Formatter
+        formatter.conform-nvim.setupOpts.formatters.sqlfluff = {
+          args = lib.mkForce [
+            "format"
+            "--stdin-filename"
+            "$FILENAME"
+            "-"
+          ];
+          append_args = lib.mkForce [ ];
+          stdin = true;
+          cwd = lib.generators.mkLuaInline ''
+            function() return vim.fn.getcwd() end
+          '';
+        };
+        # Linter
+        diagnostics.nvim-lint.linters.sqlfluff = {
+          args = lib.mkForce [
+            "lint"
+            "--format=json"
+            "--stdin-filename"
+            (lib.generators.mkLuaInline ''
+              function() return vim.api.nvim_buf_get_name(0) end
+            '')
+            "-"
+          ];
+          stdin = true;
+        };
         languages.sql = {
           enable = true;
-          format.enable = false;
+          treesitter.enable = true;
+          format = {
+            enable = true;
+            type = [ "sqlfluff" ];
+          };
+          extraDiagnostics = {
+            enable = true;
+            types = [ "sqlfluff" ];
+          };
         };
 
         languages.lua = {
@@ -200,7 +274,7 @@
 
         lsp = {
           enable = true;
-          formatOnSave = true;
+          formatOnSave = false;
           lightbulb.enable = true;
           trouble.enable = true;
         };
