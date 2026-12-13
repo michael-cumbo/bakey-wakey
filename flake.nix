@@ -1,34 +1,16 @@
 {
   description = "a basic flake for data analysis";
 
-  inputs = {
-    rnvim.url = "github:R-nvim/R.nvim";
-    nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
-    wrappers.url = "github:nix-community/nix-wrapper-modules";
-    wrappers.inputs.nixpkgs.follows = "nixpkgs";
-    nvf = {
-      url = "github:notashelf/nvf";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-  };
-
-  nixConfig = {
-    experimental-features = [
-      "nix-command"
-      "flakes"
-    ];
-  };
-
   outputs =
-    {
-      self,
-      wrappers,
-      nvf,
-      rnvim,
-      nixpkgs,
-      ...
-    }:
+    { self, ... }@args:
     let
+      inputs = (import ./.tack) { overrides = args.tackOverrides or { }; };
+      inherit (inputs)
+        wrappers
+        nvf
+        rnvim
+        nixpkgs
+        ;
       forEachPkgs =
         f:
         lib.mapAttrs (
